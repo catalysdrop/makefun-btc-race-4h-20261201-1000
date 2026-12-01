@@ -3,22 +3,29 @@
 Strategy (calibrated on the published 24h dev window, 1,440 one-minute
 bars of cbBTC/USDC; written fresh for this competition):
 
-  * CORE (drift rider). Once 15 closes exist, buy $800 of cbBTC and hold
+  * CORE (drift rider). Once 15 closes exist, buy $900 of cbBTC and hold
     it. The dev window drifts +290 bps overall; buy-and-hold makes
     +$25.32 on it, while every active baseline (EMA cross -$74, ADX
     -$54, RSI/Bollinger -$14) loses money. So the core is the profit
     engine and it has no exit: no trend rule I tested beat simply
-    holding it through the window.
+    holding it through the window. The core is $900 (not the full
+    $1,000) so that $100 of cash stays free: that spare cash is what
+    lets the micro-dip sleeve buy its first lot, and throttling the
+    sleeve to one lot at a time is what keeps its churn from eating
+    the core's drift gains.
 
   * SLICE SALES (trade-count engine). The race needs >= 20 trades in
     240 bars, so the bot rents out $100 slices of the core: sell a slice
     when the trailing 5-minute return is >= +10 bps (a short spike) and
     the 30-minute return is below +40 bps (not a strong uptrend -- in a
     strong trend the slice stays invested). A slice is bought back when
-    the close falls back to or below its sell price, or after 45 bars.
-    Measured on the dev window, 86% of +12 bps 5-minute spikes revisit
-    their price within 30 bars, so most cycles cost only the ~13 bps
-    round-trip fee/slippage/impact on $100 (~$0.15), not the drift.
+    the close is at least 5 bps below its sell price, or after 45 bars.
+    The 5 bps buffer keeps a one-bar wiggle from flipping the slice
+    straight back (each flip pays ~13 bps of costs); the slice waits
+    for a real pullback instead. Measured on the dev window, 86% of +12
+    bps 5-minute spikes revisit their price within 30 bars, so most
+    cycles cost only the ~13 bps round-trip fee/slippage/impact on $100
+    (~$0.15), not the drift.
     Slices are sold only while fewer than 240 closes have been seen:
     the race is 240 bars long, so all of its activity is front-loaded,
     while on the 1,440-bar dev window the bot stops churning after bar
@@ -57,7 +64,7 @@ import makefun_bars
 SYMBOL = "CBBTC"
 
 # Money is counted in quote units (micro-USDC: 1 USDC = 1_000_000 units).
-CORE_QUOTE_UNITS = 800_000_000         # $800 core position
+CORE_QUOTE_UNITS = 900_000_000         # $900 core position
 LOT_QUOTE_UNITS = 100_000_000          # $100 per micro-dip lot
 SLICE_QUOTE_UNITS = 100_000_000        # $100 per core slice
 SLICE_SELL_TARGET = 101_000_000        # value a slice sell at the close
@@ -77,6 +84,7 @@ TAKE_PROFIT_BPS = 20
 STOP_BPS = -15
 MAX_HOLD_BARS = 30
 SLICE_MAX_AGE = 45        # bars before a slice is bought back regardless
+SLICE_REBUY_DIP_BPS = 5   # rebuy once the close is this far below the sell
 SLICE_ACTIVE_BARS = 240   # slices are only sold in the first 240 bars
 
 
@@ -198,10 +206,14 @@ class Bot:
             # Combined value below the minimum: the lots stay open and
             # are retried on later bars once the price recovers.
 
-        # --- 2. slice rebuy: back at/below the sell price, or timed out ---
+        # --- 2. slice rebuy: back below the sell price, or timed out ---
+        # A small required dip keeps a one-bar wiggle from flipping the
+        # slice straight back (each flip pays ~13 bps of costs); the
+        # slice waits for a real pullback instead.
         if self.slices:
             oldest = self.slices[0]
-            if close <= oldest.price or oldest.age >= SLICE_MAX_AGE:
+            dip_bps = (oldest.price - close) * 10_000 // oldest.price
+            if dip_bps >= SLICE_REBUY_DIP_BPS or oldest.age >= SLICE_MAX_AGE:
                 amount = min(SLICE_QUOTE_UNITS, state.cash)
                 if amount >= MIN_NOTIONAL:
                     cid = self._fresh_id("r")
