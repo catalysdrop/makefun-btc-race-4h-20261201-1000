@@ -35,6 +35,8 @@ fee, so a losing lot cannot be sold on its own (the $100 minimum
 notional) — it is held until the price recovers, which the window's
 upward drift almost always provides.
 
-Local grade (dev window): net PnL +$14.20 (simulated), 51 trades,
-max drawdown 3.00% — dev gate passed, guardrails met. Verified with
-`grade-local` before submission; see the build report in the work folder.
+Local grade (dev window, official `grade-local`, 2 runs, deterministic):
+net PnL +$16.54, 55 trades, max drawdown 3.18%, Sharpe 0.0162, fees
+$2.97 — dev gate passed, guardrails met. Fresh 240-bar windows of the
+dev data (the race's shape) give 29–60 trades each, so the ≥ 20-trade
+race guardrail holds with margin. See the build report in the work folder.

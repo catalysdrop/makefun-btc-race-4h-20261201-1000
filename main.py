@@ -30,7 +30,8 @@ bars of cbBTC/USDC; written fresh for this competition):
     the race is 240 bars long, so all of its activity is front-loaded,
     while on the 1,440-bar dev window the bot stops churning after bar
     240 and lets the core ride -- that is what keeps the dev PnL
-    positive (+$14.20 in simulation) instead of bleeding it away.
+    positive (+$16.54 on the official local grade, 55 trades,
+    3.18% max drawdown) instead of bleeding it away.
 
   * MICRO-DIP SLEEVE (cheap extra trades + pullback alpha). Up to two
     concurrent $100 lots. A lot is bought when the trailing 5-minute
